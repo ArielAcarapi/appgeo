@@ -1,0 +1,165 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8">
+  <title>GeoApp Web - Seguimiento en Tiempo Real</title>
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+
+  <!-- Mapbox CSS -->
+  <link href="https://api.mapbox.com/mapbox-gl-js/v2.15.0/mapbox-gl.css" rel="stylesheet"/>
+
+  <style>
+    body {
+      margin: 0;
+      font-family: Arial, sans-serif;
+      background: #0f172a;
+      color: white;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+    }
+
+    header {
+      width: 100%;
+      padding: 20px;
+      background: #1e293b;
+      text-align: center;
+      font-size: 22px;
+      font-weight: bold;
+    }
+
+    #info {
+      margin: 15px;
+      padding: 15px;
+      background: #1e293b;
+      border-radius: 10px;
+      text-align: center;
+      width: 90%;
+      max-width: 400px;
+    }
+
+    #map {
+      width: 90%;
+      max-width: 1000px;
+      height: 500px;
+      border-radius: 15px;
+      margin-bottom: 30px;
+    }
+
+    footer {
+      margin-bottom: 20px;
+      font-size: 12px;
+      opacity: 0.7;
+    }
+  </style>
+</head>
+<body>
+
+<header>
+  🌍 GeoApp Web - Seguimiento en Tiempo Real
+</header>
+
+<div id="info">
+  Cargando ubicación...
+</div>
+
+<div id="map"></div>
+
+<footer>
+  Firebase + Mapbox | Actualización en tiempo real
+</footer>
+
+<!-- Mapbox JS (DEBE ir antes del módulo) -->
+<script src="https://api.mapbox.com/mapbox-gl-js/v2.15.0/mapbox-gl.js"></script>
+
+<!-- Firebase en tiempo real -->
+<script type="module">
+
+  import { initializeApp } from "https://www.gstatic.com/firebasejs/10.8.0/firebase-app.js";
+  import { getFirestore, doc, onSnapshot } from "https://www.gstatic.com/firebasejs/10.8.0/firebase-firestore.js";
+
+  const firebaseConfig = {
+  apiKey: "AIzaSyAxv6KMpXeTwcXJEPOgmzij4bIaTIJWR1s",
+  authDomain: "geoappsistema.firebaseapp.com",
+  projectId: "geoappsistema",
+  storageBucket: "geoappsistema.firebasestorage.app",
+  messagingSenderId: "497212708085",
+  appId: "1:497212708085:web:74d0fa38f7f8a5a5a6a1bc"
+};
+
+  // Inicializar Firebase
+  const app = initializeApp(firebaseConfig);
+  const db = getFirestore(app);
+
+  // Token Mapbox
+  mapboxgl.accessToken = 'pk.eyJ1IjoiYXJpZWw1MWEiLCJhIjoiY21tMm9uM3JyMGE2dDJzcHp6dzRnNGp6YSJ9.RP7rA1H5tq3HXw1H2roXbA';
+
+  // Crear mapa
+  const map = new mapboxgl.Map({
+    container: 'map',
+    style: 'mapbox://styles/mapbox/streets-v12',
+    center: [-68.1193, -16.4897],
+    zoom: 13
+  });
+
+  let marker = null;
+
+  const docRef = doc(db, "ubi", "UserUbi");
+
+  // Escuchar cambios en tiempo real
+  onSnapshot(docRef, (docSnap) => {
+
+  if (docSnap.exists()) {
+
+    const data = docSnap.data();
+
+    const lat = data.latitud;
+    const lon = data.longitud;
+    const horaTimestamp = data.hora;
+
+    if (lat == null || lon == null) {
+      return;
+    }
+
+    // 🔥 Convertir timestamp a fecha real
+    let horaFormateada = "Sin hora";
+
+    if (horaTimestamp) {
+      const fecha = horaTimestamp.toDate();
+      horaFormateada = fecha.toLocaleString();
+    }
+
+    document.getElementById("info").innerHTML = `
+      📍 Última actualización<br><br>
+      Latitud: ${lat.toFixed(6)}<br>
+      Longitud: ${lon.toFixed(6)}<br>
+      Hora: ${horaFormateada}
+    `;
+
+    if (marker) {
+      marker.setLngLat([lon, lat]);
+    } else {
+      marker = new mapboxgl.Marker({ color: "#ff0000" })
+        .setLngLat([lon, lat])
+        .addTo(map);
+    }
+
+    map.flyTo({
+      center: [lon, lat],
+      zoom: 15,
+      speed: 0.8
+    });
+
+  } else {
+    document.getElementById("info").innerHTML = "No hay datos en Firebase.";
+  }
+
+}, (error) => {
+  console.error("Error Firestore:", error);
+  document.getElementById("info").innerHTML = "Error leyendo Firebase.";
+});
+
+</script>
+
+</body>
+</html>
